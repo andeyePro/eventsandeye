@@ -1,5 +1,9 @@
 # Events&I – changelog
 
+## 2026-12-11
+
+- [x] **Package ready for npm (not published)** — `package.json` now has an `exports` map (`eventsandeye/routes/*` for every handler under `src/routes/`, `eventsandeye/migrations/*`) and a `files` list that leaves out tests, `site/` and `examples/starter/` (92 files in `npm pack --dry-run`, none holding secrets, local paths or personal addresses). The handlers are exported as TypeScript source, which Pages Functions bundle; there is no type build. It stays `"private": true` and nothing was published. README has "Installing from npm (not yet published)". Open: name and account, in TODO.md.
+
 ## 2026-11-11
 
 Upgrading: apply migration 0012, and copy the new function wrapper `functions/api/rsvp/poll-results.ts` (`cp -Rn eventsandeye/examples/functions/. functions/`).

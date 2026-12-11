@@ -159,6 +159,16 @@ These steps assume your site's repository is checked out locally and Events&I go
 
 Preview deployments get the same Functions and database binding as production, so either turn previews off (Settings → Builds → Branch control) or deploy previews as static pages only, as [amybo.org's deploy workflow](https://github.com/amy-bo/website/blob/main/.github/workflows/deploy.yml) does.
 
+## Installing from npm (not yet published)
+
+Events&I is not on npm yet: `package.json` is still `"private": true`, and the package name is not settled. When it is published, the route handlers will be importable by subpath, so a site can depend on it instead of copying the repository into `eventsandeye/`. The handlers are TypeScript source, which Pages Functions bundle themselves; no build step is needed. `functions/api/rsvp/register.ts` would then be:
+
+```ts
+export { onRequestPost } from 'eventsandeye/routes/rsvp/register';
+```
+
+Every file under `src/routes/` is available the same way (`eventsandeye/routes/admin/api`, and so on), and the migrations as `eventsandeye/migrations/<file>`. The package ships the source, worker, migrations, components, plain HTML versions and example function wrappers, but not the tests, `site/` or `examples/starter/`. Until it is published, use the folder copy described above.
+
 ## Troubleshooting
 
 Logs: `npx wrangler pages deployment tail` for the site (choose the production deployment) and `npx wrangler tail --config workers/cron/wrangler.toml` for the cron Worker. Start with the admin page's set-up check.
