@@ -1,6 +1,7 @@
 // Events&I – Copyright (C) 2026 andeye Ltd. AGPL-3.0, see ../LICENSE.
 // The RsvpForm script, shared by astro/RsvpForm.astro and the plain HTML version in html/. It finds its elements by id.
 import { BAR, rankList, restoreFocus } from './ranking';
+import { chosenOptins, clearOptins, extrasNames, type Optin, optinChoices } from './optin-choices';
 const form = document.getElementById('rsvp-form') as HTMLFormElement;
 const event = form.dataset.event!;
 const result = document.getElementById('rsvp-result')!;
@@ -18,7 +19,7 @@ interface Status {
 	error?: string;
 	event: { open: boolean; deadline: string; timezone?: string; extra_question?: string | null; in_person_label?: string | null; remote_label?: string | null; tour_legend?: string | null };
 	tours: { id: string; label: string; available: boolean; open: boolean }[];
-	optins?: { id: string; label: string; starts_at: string; location: string | null; available?: boolean }[];
+	optins?: Optin[];
 	polls?: { id: string; question: string; options: { id: string; label: string }[] }[];
 }
 /** The event's own wording, unless the page set the component's prop (data-fixed). */
@@ -68,7 +69,7 @@ function syncTour() {
 	optFs.disabled = !inPerson && !extras;
 	document.getElementById('rsvp-optins-legend')!.textContent = extras ? 'Joining us for' : 'Also joining us for (in person only)';
 	const boxes = [...optFs.querySelectorAll('input')] as HTMLInputElement[];
-	if (!inPerson && !extras) boxes.forEach((el) => (el.checked = false));
+	if (!inPerson && !extras) clearOptins(optFs);
 	// Just the dinner (say): with only one optional session there's nothing to choose, so tick it.
 	if (extras && boxes.length === 1) boxes[0].checked = true;
 	if (!inPerson) (form.querySelector('input[name=tour_id][value=none]') as HTMLInputElement).checked = true;
@@ -107,21 +108,14 @@ fetch(`/api/rsvp/status?event=${encodeURIComponent(event)}`)
 			label.replaceChildren(input, ` ${t.label}${!t.open ? ' (booking closed)' : t.available ? '' : ' (full: waiting list)'}`);
 			toursBox.appendChild(label);
 		}
-		for (const o of s.optins ?? []) {
-			const label = document.createElement('label');
-			label.className = 'choice';
-			const input = document.createElement('input');
-			input.type = 'checkbox';
-			input.name = 'optins';
-			input.value = o.id;
+		(document.getElementById('rsvp-optins') as HTMLElement).replaceChildren(...optinChoices(s.optins ?? [], [], (o) => {
 			const time = new Date(o.starts_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: s.event.timezone || 'Europe/London' });
-			label.replaceChildren(input, ` ${o.label}, ${time}${o.location ? `, ${o.location}` : ''}${o.available === false ? ' (full: waiting list)' : ''}`);
-			(document.getElementById('rsvp-optins') as HTMLElement).appendChild(label);
-		}
+			return `${o.label}, ${time}${o.location ? `, ${o.location}` : ''}${o.available === false ? ' (full: waiting list)' : ''}`;
+		}));
 		renderPolls(s.polls ?? []);
 		optFs.hidden = !(s.optins ?? []).length;
 		if ((s.optins ?? []).length) {
-			document.getElementById('rsvp-extras-label')!.textContent = `Just the ${(s.optins ?? []).map((o) => lowerFirst(o.label)).join(' and ')}`;
+			document.getElementById('rsvp-extras-label')!.textContent = `Just the ${extrasNames(s.optins ?? []).map(lowerFirst).join(' and ')}`;
 			document.getElementById('rsvp-extras-choice')!.hidden = false;
 		}
 		syncTour();
@@ -145,7 +139,7 @@ form.addEventListener('submit', async (e) => {
 	body.consent = (document.getElementById('rsvp-consent') as HTMLInputElement).checked;
 	body.share_contact = (document.getElementById('rsvp-share') as HTMLInputElement).checked;
 	body.no_images = (document.getElementById('rsvp-no-images') as HTMLInputElement).checked;
-	body.optins = fd.getAll('optins').map(String);
+	body.optins = chosenOptins(form);
 	body.polls = [...pollOrders].filter(([, s]) => s.touched).map(([poll, s]) => ({ poll, ranking: s.ids.filter((x) => x !== BAR), bar: s.ids.indexOf(BAR) }));
 	btn.disabled = true;
 	try {

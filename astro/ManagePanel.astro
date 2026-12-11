@@ -76,6 +76,7 @@ const { inPersonLabel, remoteLabel, tourLegend } = Astro.props;
 	#manage-form :global(.choice) { display: flex; gap: 0.5rem; align-items: flex-start; }
 	#manage-form :global(.choice input) { margin-top: 0.3rem; }
 	#m-tours, #m-optins { display: grid; gap: 0.35rem; }
+	#m-optins :global(.choice-group) { display: grid; gap: 0.35rem; border: 0; padding: 0; margin: 0.25rem 0 0; }
 	input[type='text'], textarea { padding: 0.5rem; border: 1px solid var(--sl-color-gray-3, #8b8f98); border-radius: 0.3rem; background: var(--sl-color-bg, Canvas); color: var(--sl-color-text, CanvasText); font: inherit; }
 	fieldset:disabled { opacity: 0.6; }
 	/* :global because the polls are built by the script. */

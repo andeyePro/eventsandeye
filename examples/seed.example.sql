@@ -22,7 +22,8 @@ INSERT OR IGNORE INTO events (id, title, starts_at, ends_at, timezone, location,
 --   under Sessions, nearer the day, and appear in remote attendees' calendar entries.
 --   Bookable options share the choice_group 'tour': people pick one, each has its own capacity and waiting list.
 --   Opt-in sessions (optin = 1), such as a dinner, are ticked separately and can have a capacity and waiting list
---   too; people can also register for just these.
+--   too; people can also register for just these. Opt-in sessions with the same choice_group (any name but 'tour',
+--   e.g. 'Afternoon workshop') are one choice: people pick at most one of them, shown under that name on the form.
 --   Hosts (who get the attendee list whenever it changes) are best set on the admin page, so their email addresses
 --   stay out of your repository.
 INSERT OR IGNORE INTO sessions (id, event_id, label, kind, mode, choice_group, starts_at, ends_at, capacity, sort, location, optin) VALUES

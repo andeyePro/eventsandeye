@@ -1,5 +1,11 @@
 # Events&I – changelog
 
+## 2026-12-11
+
+Upgrading: no migration. Sites using the plain HTML versions copy the rebuilt `html/*.js` and `html/events-and-i.css` (`node eventsandeye/scripts/build-html.mjs`).
+
+- [x] **Several choice groups** — An event can now have any number of named choices besides the tour: opt-in sessions that share a `choice_group` (any name but `tour`, e.g. "Afternoon workshop") are offered on the booking form and manage page as radio buttons under that name, with "None, thanks", and the server refuses two from one group. Each session keeps its own capacity, waiting list, booking deadline, Promote button, host list and calendar entry, as opt-in sessions already do, so no migration and no new columns: the choice is stored in `registrations.optins` with the other opt-ins. The admin page's "Add a session" has "One of a named choice" with a name field. The tour is unchanged and still stored in `tour_id`/`tour_place`; existing events and data behave exactly as before. Host lists now treat only the tour as a tour (a named group's hosts get the opt-in list). Folding the tour into the general mechanism is the next step, in TODO.md. New e2e checks under "Several choice groups"; `tests/e2e.mjs` also takes `E2E_PORT`, to run beside another server on 8788.
+
 ## 2026-11-11
 
 Upgrading: apply migration 0012, and copy the new function wrapper `functions/api/rsvp/poll-results.ts` (`cp -Rn eventsandeye/examples/functions/. functions/`).

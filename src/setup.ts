@@ -126,8 +126,13 @@ function sessionFields(input: Record<string, unknown>, ev: EventRow) {
 	if (Date.parse(ends_at) <= Date.parse(starts_at)) throw new UserError(`${label}: the end must be after the start.`);
 	// A day's slack either side, for a tour the morning before or drinks the night after.
 	if (Date.parse(ends_at) < Date.parse(ev.starts_at) - DAY || Date.parse(starts_at) > Date.parse(ev.ends_at) + DAY) throw new UserError(`${label}: the session must be during the event, give or take a day.`);
-	const choice_group = input.choice_group === 'tour' ? 'tour' : null;
-	const optin = input.optin === true && !choice_group ? 1 : 0;
+	// 'tour' is the original choice group, kept in registrations' own tour columns. Any other group is a set of opt-in
+	// sessions of which each person picks at most one (e.g. three afternoon workshops), named by the organiser: the name
+	// is the heading people see on the form.
+	const optin = input.optin === true && input.choice_group !== 'tour' ? 1 : 0;
+	const group = optin ? cleanLine(input.choice_group, 80) : null;
+	if (group && group.toLowerCase() === 'tour') throw new UserError('"tour" is the name of the tour choice: give the group another name.');
+	const choice_group = input.choice_group === 'tour' ? 'tour' : group;
 	const capacity = input.capacity === null || input.capacity === undefined || input.capacity === '' ? null : whole(input.capacity, 'Capacity', 0, 10000);
 	return { label, kind, mode, starts_at, ends_at, choice_group, optin, capacity, location: cleanLine(input.location, 300) };
 }

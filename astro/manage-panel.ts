@@ -1,6 +1,7 @@
 // Events&I – Copyright (C) 2026 andeye Ltd. AGPL-3.0, see ../LICENSE.
 // The ManagePanel script, shared by astro/ManagePanel.astro and the plain HTML version in html/. It finds its elements by id.
 import { BAR, rankList, restoreFocus } from './ranking';
+import { chosenOptins, clearOptins, extrasNames, type Optin, optinChoices } from './optin-choices';
 let t = new URLSearchParams(location.search).get('t');
 // Keep the link out of the address bar and history once read: it is the key to this registration. It is kept for this
 // tab only, and for an hour, so a reload or a phone restoring the tab still works, but the next person at a shared
@@ -25,7 +26,7 @@ const buttons = [document.getElementById('m-save'), document.getElementById('m-c
 const busy = (on: boolean) => buttons.forEach((b) => (b.disabled = on));
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
-type View = { ok: boolean; error?: string; field?: string; event: { title: string; page_path: string; open: boolean; timezone?: string; extra_question?: string | null; in_person_label?: string | null; remote_label?: string | null; tour_legend?: string | null }; tours: { id: string; label: string; available: boolean; open: boolean }[]; optins?: { id: string; label: string; starts_at: string; location: string | null; available?: boolean }[]; registration: Record<string, string | null | boolean | string[]>; calendar: { key: string; summary: string; start: string; url: string }[]; polls?: Poll[] };
+type View = { ok: boolean; error?: string; field?: string; event: { title: string; page_path: string; open: boolean; timezone?: string; extra_question?: string | null; in_person_label?: string | null; remote_label?: string | null; tour_legend?: string | null }; tours: { id: string; label: string; available: boolean; open: boolean }[]; optins?: Optin[]; registration: Record<string, string | null | boolean | string[]>; calendar: { key: string; summary: string; start: string; url: string }[]; polls?: Poll[] };
 type Poll = { id: string; question: string; open: boolean; allow_suggestions: boolean; closes_at: string; options: { id: string; label: string; pending: boolean; mine: boolean }[]; ballot: { ranking: string[]; bar: number } | null; notes: string[]; results: { label: string; willing: number; out: number }[] | null };
 
 function describe(r: View['registration']) {
@@ -50,7 +51,7 @@ function syncTour() {
 	optFs.disabled = !inPerson && !extras;
 	document.getElementById('m-optins-legend')!.textContent = extras ? 'Joining us for' : 'Also joining us for (in person only)';
 	const boxes = [...optFs.querySelectorAll('input')] as HTMLInputElement[];
-	if (!inPerson && !extras) boxes.forEach((el) => (el.checked = false));
+	if (!inPerson && !extras) clearOptins(optFs);
 	if (extras && boxes.length === 1) boxes[0].checked = true;
 }
 function fill(v: View) {
@@ -88,18 +89,13 @@ function fill(v: View) {
 	(document.getElementById('m-share') as HTMLInputElement).checked = !!r.share_contact;
 	(document.getElementById('m-no-images') as HTMLInputElement).checked = !!r.no_images;
 	const mine = Array.isArray(r.optins) ? r.optins : [];
-	document.getElementById('m-optins')!.replaceChildren(...(v.optins ?? []).map((o) => {
-		const l = document.createElement('label');
-		l.className = 'choice';
-		const i = document.createElement('input');
-		i.type = 'checkbox'; i.name = 'optins'; i.value = o.id; i.checked = mine.includes(o.id);
+	document.getElementById('m-optins')!.replaceChildren(...optinChoices(v.optins ?? [], mine, (o) => {
 		const time = new Date(o.starts_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: v.event.timezone || 'Europe/London' });
-		l.replaceChildren(i, ` ${o.label}, ${time}${o.location ? `, ${o.location}` : ''}${o.available === false && !mine.includes(o.id) ? ' (full: waiting list)' : ''}`);
-		return l;
+		return `${o.label}, ${time}${o.location ? `, ${o.location}` : ''}${o.available === false && !mine.includes(o.id) ? ' (full: waiting list)' : ''}`;
 	}));
 	(document.getElementById('m-optins-fieldset') as HTMLFieldSetElement).hidden = !(v.optins ?? []).length;
 	if ((v.optins ?? []).length) {
-		document.getElementById('m-extras-label')!.textContent = `Just the ${(v.optins ?? []).map((o) => lowerFirst(o.label)).join(' and ')}`;
+		document.getElementById('m-extras-label')!.textContent = `Just the ${extrasNames(v.optins ?? []).map(lowerFirst).join(' and ')}`;
 		document.getElementById('m-extras-choice')!.hidden = false;
 	}
 	const cal = document.getElementById('m-calendar')!;
@@ -247,7 +243,7 @@ form.addEventListener('submit', async (e) => {
 	const fd: Record<string, unknown> = Object.fromEntries(new FormData(form).entries());
 	fd.share_contact = (document.getElementById('m-share') as HTMLInputElement).checked;
 	fd.no_images = (document.getElementById('m-no-images') as HTMLInputElement).checked;
-	fd.optins = new FormData(form).getAll('optins').map(String);
+	fd.optins = chosenOptins(form);
 	busy(true);
 	try { fill(await call('POST', fd)); out.textContent = 'Your changes have been saved.'; } catch (err) {
 		out.textContent = (err as Error).message;

@@ -10,6 +10,7 @@
 	.eai .rsvp .choice { display: flex; gap: 0.5rem; align-items: flex-start; font-weight: normal; }
 	.eai .rsvp .choice input { margin-top: 0.3rem; }
 	.eai #rsvp-tours, .eai #rsvp-optins { display: grid; gap: 0.35rem; }
+	.eai #rsvp-optins .choice-group { display: grid; gap: 0.35rem; border: 0; padding: 0; margin: 0.25rem 0 0; }
 	.eai #rsvp-polls { display: grid; gap: 1rem; }
 	
 	.eai #rsvp-polls .field { display: grid; gap: 0.35rem; border: 0; padding: 0; margin: 0; }
@@ -54,6 +55,7 @@
 	.eai #manage-form .choice { display: flex; gap: 0.5rem; align-items: flex-start; }
 	.eai #manage-form .choice input { margin-top: 0.3rem; }
 	.eai #m-tours, .eai #m-optins { display: grid; gap: 0.35rem; }
+	.eai #m-optins .choice-group { display: grid; gap: 0.35rem; border: 0; padding: 0; margin: 0.25rem 0 0; }
 	.eai input[type='text'], .eai textarea { padding: 0.5rem; border: 1px solid var(--sl-color-gray-3, #8b8f98); border-radius: 0.3rem; background: var(--sl-color-bg, Canvas); color: var(--sl-color-text, CanvasText); font: inherit; }
 	.eai fieldset:disabled { opacity: 0.6; }
 	

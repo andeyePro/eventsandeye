@@ -140,6 +140,9 @@ export function forAudience(md: string, mode: Mode): string {
 }
 
 /** The opt-in sessions (e.g. dinner) this registration signed up to, with a place or waiting. Only in-person registrations can. */
+/** The named choice group of an opt-in session (at most one per person), or null. 'tour' is the tours' own group. */
+export const choiceGroup = (s: Pick<SessionRow, 'optin' | 'choice_group'>) => (s.optin && s.choice_group ? s.choice_group : null);
+
 export function optedIn(reg: Pick<RegistrationRow, 'attendance' | 'optins'>, sessions: SessionRow[]): SessionRow[] {
 	if (reg.attendance !== 'in_person' || !reg.optins) return [];
 	const ids = reg.optins.split(',');

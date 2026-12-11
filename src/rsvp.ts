@@ -5,7 +5,7 @@ import { IdempotencyConflict, sendBatch, sendEmail, type OutgoingEmail } from '.
 import { syncHosts } from './hosts';
 import { buildIcs } from './ics';
 import {
-	alreadyRegisteredIntro, type Brand, calendarUpdateEmail, cancellationEmail, confirmEmail, declinedEmail, type EventRow, instructionsEmail, messageEmail,
+	alreadyRegisteredIntro, type Brand, choiceGroup, calendarUpdateEmail, cancellationEmail, confirmEmail, declinedEmail, type EventRow, instructionsEmail, messageEmail,
 	organiserConfirmedIntro, 	hostReleasedEmail, noImagesEmail, notification, onlyWaiting, optedIn, optinWaiting, type RegistrationRow, type SessionRow, waitingForPlace, waitlistReminderEmail,
 } from './templates';
 import { modeOf } from './mode';
@@ -52,8 +52,8 @@ export async function getSessions(env: Env, eventId: string): Promise<SessionRow
 	return (await env.DB.prepare('SELECT * FROM sessions WHERE event_id = ? ORDER BY sort, starts_at').bind(eventId).all<SessionRow>()).results;
 }
 
-/** Bookable optional sessions (the "tour" choice group). */
-export const tourSessions = (sessions: SessionRow[]) => sessions.filter((s) => s.choice_group === 'tour');
+/** Bookable optional sessions (the "tour" choice group). Other choice groups are opt-in sessions: see choiceGroup. */
+export const tourSessions = (sessions: SessionRow[]) => sessions.filter((s) => s.choice_group === 'tour' && !s.optin);
 
 export async function getRegistration(env: Env, id: string): Promise<RegistrationRow | null> {
 	return env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(id).first<RegistrationRow>();
@@ -133,6 +133,10 @@ export async function capacity(env: Env, ev: EventRow, sessions: SessionRow[], n
 	};
 }
 
+/** The opt-in sessions as the forms show them; those with a group are offered as one choice under its name. */
+export const publicOptins = (sessions: SessionRow[], cap: { optins: { id: string; available: boolean }[] }) =>
+	sessions.filter((s) => s.optin).map((s) => ({ id: s.id, label: s.label, starts_at: s.starts_at, location: s.location, group: choiceGroup(s), available: !!cap.optins.find((o) => o.id === s.id)?.available }));
+
 /** SQL: whether the comma-separated list in `col` contains the bound session id (instr, so an id with `_` or `%` is literal). */
 const listedIn = (col: string, param: string) => `instr(',' || COALESCE(${col}, '') || ',', ',' || ${param} || ',') > 0`;
 const ids = (list: string | null | undefined) => (list ?? '').split(',').filter(Boolean);
@@ -205,6 +209,12 @@ function parseCommon(input: RegistrationInput, sessions: SessionRow[]) {
 	const asked = Array.isArray(input.optins) ? input.optins.map(String) : typeof input.optins === 'string' && input.optins ? input.optins.split(',') : [];
 	const optins = attendance === 'in_person' ? sessions.filter((s) => s.optin && asked.includes(s.id)).map((s) => s.id).join(',') || null : null;
 	if (extras && !optins) throw new UserError('Please tick what you would like to join us for.', 400, 'optins');
+	// At most one session from each named choice group.
+	const chosen = sessions.filter((s) => ids(optins).includes(s.id));
+	for (const s of chosen) {
+		const g = choiceGroup(s);
+		if (g && chosen.filter((x) => choiceGroup(x) === g).length > 1) throw new UserError(`Please choose only one for “${g}”.`, 400, 'optins');
+	}
 	return {
 		name, attendance, extras, tour_id, optins, affiliation: cleanLine(input.affiliation, 200), needs: cleanText(input.needs, 1000), extra_answer: cleanText(input.extra_answer, 500),
 		share_contact: truthy(input.share_contact) ? 1 : 0,
@@ -493,7 +503,7 @@ export async function manageView(env: Env, id: string) {
 		ok: true as const,
 		event: { id: ev.id, title: ev.title, starts_at: ev.starts_at, deadline: ev.deadline, ...eventLabels(ev), timezone: ev.timezone, page_path: ev.page_path, open: registrationOpen(ev), extra_question: ev.extra_question ?? null },
 		tours: cap.tours.map((t) => ({ id: t.id, label: t.label, available: t.available, open: t.open })),
-		optins: sessions.filter((s) => s.optin).map((s) => ({ id: s.id, label: s.label, starts_at: s.starts_at, location: s.location, available: !!cap.optins.find((o) => o.id === s.id)?.available })),
+		optins: publicOptins(sessions, cap),
 		registration: publicStatus(reg, sessions),
 		calendar: entriesFor(env, ev, sessions, reg).map((e) => ({ key: e.key, summary: e.summary, start: e.start, url: ics(e.key) })),
 		polls: await voterPolls(env, reg.id, ev),

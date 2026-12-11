@@ -12,6 +12,7 @@
  *   E2E_EVENT   event id                                    (2026-11-13-london)
  *   E2E_NOTIFY  NOTIFY_EMAIL written to .dev.vars           (hello@amybo.org)
  *   E2E_PAGES   comma-separated site pages that must load   (/,/privacy/,/events/confirm/,/events/manage/)
+ *   E2E_PORT    port for wrangler pages dev                 (8788; another, to run beside a server on 8788)
  * The checks expect AMYBO's event; the generated .dev.vars sets AMYBO as the organiser and E2E_NOTIFY as NOTIFY_EMAIL.
  * From another site, set E2E_SEED=eventsandeye/examples/seed.example.sql (a copy of that event) and E2E_DB to your own.
  * The seed must define a 'tour' choice group with at least two sessions, and hybrid core sessions. Its dates are moved
@@ -21,7 +22,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { generateKeyPairSync, sign, randomUUID, randomBytes, createHmac } from 'node:crypto';
 import { existsSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 
-const PORT = 8788;
+const PORT = Number(process.env.E2E_PORT) || 8788;
 const BASE = `http://127.0.0.1:${PORT}`;
 const PERSIST = '.wrangler/e2e-state';
 const DB = process.env.E2E_DB || 'amybo-rsvp-eu';
@@ -987,6 +988,44 @@ try {
 		upd = await last('yan@example.org');
 		check('folding a day into another cancels its entry and updates the other', upd.att.some((a) => /METHOD:CANCEL/.test(a.content) && /Sunday/.test(unfold(a.content))) && upd.att.some((a) => /METHOD:REQUEST/.test(a.content) && /SEQUENCE:1/.test(a.content) && /Saturday/.test(unfold(a.content))), upd.att.map((a) => (/METHOD:\w+/.exec(a.content) || [''])[0] + ' ' + (/SUMMARY:[^\r\n]*/.exec(unfold(a.content)) || [''])[0]).join(' | '));
 		await req('DELETE', '/api/rsvp/manage', { t: await manageOf('yan@example.org') });
+	}
+
+	console.log('\nSeveral choice groups');
+	{
+		// Named choice groups besides the tour: each is a set of opt-in sessions of which a person picks at most one.
+		const EV = '/api/admin/events', G = 'e2e-groups';
+		const t0 = Date.now() + 40 * 86400_000;
+		const at = (h) => new Date(t0 + h * 3600_000).toISOString();
+		await req('POST', EV, { action: 'create', id: G, title: 'Workshop Day', timezone: 'Europe/London', starts_at: at(0), ends_at: at(9), deadline: at(-24), in_person_max: 20, page_path: '/events/e2e-groups/', location: 'Hall' }, ADMIN);
+		await req('POST', EV, { action: 'add_session', event: G, label: 'Talks', mode: 'hybrid', starts_at: at(1), ends_at: at(3) }, ADMIN);
+		const add = async (label, group, h, capacity = null) => (await req('POST', EV, { action: 'add_session', event: G, label, kind: 'other', mode: 'in_person', optin: true, choice_group: group, capacity, starts_at: at(h), ends_at: at(h + 1) }, ADMIN)).data.id;
+		const A = await add('Soldering', 'Morning workshop', 4, 1), B = await add('Printing', 'Morning workshop', 4);
+		const C = await add('River walk', 'Afternoon walk', 6), D = await add('Park walk', 'Afternoon walk', 6);
+		const DIN = (await req('POST', EV, { action: 'add_session', event: G, label: 'Dinner', kind: 'social', mode: 'in_person', optin: true, starts_at: at(8), ends_at: at(9) }, ADMIN)).data.id;
+		check('a choice group may not be called "tour" (the tours\' own group)', (await req('POST', EV, { action: 'add_session', event: G, label: 'X', optin: true, choice_group: 'Tour', starts_at: at(4), ends_at: at(5) }, ADMIN)).status === 400);
+		const sum = (await req('GET', `/api/admin/summary?event=${G}`, undefined, ADMIN)).data;
+		check('grouped sessions are stored as opt-ins with their group, the dinner without one', sum.sessions.filter((x) => x.optin && x.choice_group === 'Morning workshop').length === 2 && sum.sessions.filter((x) => x.choice_group === 'Afternoon walk').length === 2 && sum.sessions.find((x) => x.id === DIN).choice_group === null && !sum.tours.length, JSON.stringify(sum.sessions.map((x) => [x.label, x.choice_group, x.optin])));
+		const st = (await req('GET', `/api/rsvp/status?event=${G}`)).data;
+		check('public status names each opt-in session\'s group, and lists no tours', st.optins.length === 5 && st.optins.find((o) => o.id === A).group === 'Morning workshop' && st.optins.find((o) => o.id === DIN).group === null && !st.tours.length, JSON.stringify(st.optins));
+		r = await register({ event: G, optins: [A, B] });
+		check('two sessions from one group → 400, on the opt-in field', r.status === 400 && r.data.field === 'optins' && /Morning workshop/.test(r.data.error), JSON.stringify(r.data));
+		const pat = `pat-${randomUUID()}@example.org`, quin = `quin-${randomUUID()}@example.org`;
+		const p = await registerAndConfirm({ event: G, name: 'Pat', email: pat, optins: [A, C, DIN] });
+		check('one from each group and the dinner: places at all three', p.result.ok && !(p.result.registration.optin_waiting_labels || []).length && ['Soldering', 'River walk', 'Dinner'].every((l) => p.result.registration.optin_labels.includes(l)), JSON.stringify(p.result.registration));
+		const pv = (await req('GET', `/api/rsvp/manage?t=${encodeURIComponent(p.manage)}`)).data;
+		check('…each chosen session has its own calendar entry', [A, C, DIN].every((id) => pv.calendar.some((c) => c.key === `s-${id}`)) && !pv.calendar.some((c) => c.key === `s-${B}` || c.key === `s-${D}`), JSON.stringify(pv.calendar.map((c) => c.key)));
+		check('…and the manage view offers the groups by name', pv.optins.filter((o) => o.group === 'Afternoon walk').length === 2, JSON.stringify(pv.optins));
+		const q = await registerAndConfirm({ event: G, name: 'Quin', email: quin, optins: [A, D] });
+		check('a full session in a group: its waiting list, with a place in the other group', q.result.ok && q.result.registration.optin_waiting_labels.includes('Soldering') && !q.result.registration.optin_waiting_labels.includes('Park walk'), JSON.stringify(q.result.registration));
+		r = await req('POST', '/api/rsvp/manage', { t: q.manage, name: 'Quin', attendance: 'in_person', optins: [A, B, D] });
+		check('choosing a second session of a group on the manage page → 400', r.status === 400 && r.data.field === 'optins', JSON.stringify(r.data));
+		r = await req('POST', '/api/rsvp/manage', { t: q.manage, name: 'Quin', attendance: 'in_person', optins: [B, D] });
+		check('switching within a group: a place at the new session, off the old one\'s waiting list', r.data.ok && r.data.registration.optins.includes(B) && !r.data.registration.optins.includes(A) && !r.data.registration.optins_waiting.length, JSON.stringify(r.data.registration));
+		const caps = (await req('GET', `/api/admin/summary?event=${G}`, undefined, ADMIN)).data.capacity.optins;
+		const cap = (id) => caps.find((o) => o.id === id);
+		check('each session in a group keeps its own count and capacity', cap(A).confirmed === 1 && cap(A).waiting === 0 && cap(A).capacity === 1 && cap(B).confirmed === 1 && cap(C).confirmed === 1 && cap(D).confirmed === 1, JSON.stringify(caps));
+		const rem = await registerAndConfirm({ event: G, name: 'Remy', email: `remy-${randomUUID()}@example.org`, attendance: 'remote', optins: [C] });
+		check('remote attendees get nothing from a group (in person only, as opt-ins)', rem.result.ok && !(rem.result.registration.optin_labels || []).length, JSON.stringify(rem.result.registration));
 	}
 
 	console.log('\nSending to a whole event, in pieces');

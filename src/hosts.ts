@@ -11,7 +11,8 @@ import { nowIso } from './util';
 export function hostLines(s: SessionRow, regs: RegistrationRow[]): HostLine[] {
 	const confirmed = regs.filter((r) => r.status === 'confirmed').sort((a, b) => (a.confirmed_at ?? '').localeCompare(b.confirmed_at ?? ''));
 	const line = (r: RegistrationRow, detail: string): HostLine => ({ id: r.id, name: `${r.name}${r.share_contact && r.affiliation ? ` (${r.affiliation})` : ''}`, detail, ...(r.share_contact ? { email: r.email } : {}) });
-	if (s.choice_group) {
+	if (s.choice_group && !s.optin) {
+		// A tour: the other choice groups are opt-in sessions, listed below.
 		return confirmed.filter((r) => r.tour_id === s.id && r.attendance === 'in_person').map((r) => line(r, r.tour_place === 'waitlist' ? 'waiting list' : r.place === 'waitlist' ? 'booked, but waiting for an in-person place' : 'booked'));
 	}
 	const out: HostLine[] = [];

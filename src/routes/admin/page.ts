@@ -153,7 +153,8 @@ const HTML = /* html */ `<!doctype html>
 					<div><label for="a-label">Name</label><input id="a-label" type="text" required maxlength="120" /></div>
 					<div><label for="a-kind">Kind</label><select id="a-kind"><option value="talk">Talk</option><option value="tour">Tour</option><option value="social">Social</option><option value="other">Other</option></select></div>
 					<div><label for="a-mode">Where</label><select id="a-mode"><option value="in_person">In person</option><option value="online">Online</option><option value="hybrid">Both</option></select></div>
-					<div><label for="a-type">Who comes</label><select id="a-type"><option value="core">Everyone (part of the day)</option><option value="tour">A tour: each person picks at most one</option><option value="optin">Opt-in, like a dinner</option></select></div>
+					<div><label for="a-type">Who comes</label><select id="a-type"><option value="core">Everyone (part of the day)</option><option value="tour">A tour: each person picks at most one</option><option value="optin">Opt-in, like a dinner</option><option value="choice">One of a named choice: each person picks at most one</option></select></div>
+					<div><label for="a-group">Name of the choice (for a named choice; sessions with the same name are one choice)</label><input id="a-group" type="text" maxlength="80" placeholder="e.g. Afternoon workshop" /></div>
 					<div><label for="a-start">Starts (<span class="tzl">UK time</span>)</label><input id="a-start" type="datetime-local" required /></div>
 					<div><label for="a-end">Ends (<span class="tzl">UK time</span>)</label><input id="a-end" type="datetime-local" required /></div>
 					<div><label for="a-cap">Capacity (blank = unlimited)</label><input id="a-cap" type="number" min="0" /></div>
@@ -356,7 +357,7 @@ async function load() {
 	$('sessions-box').innerHTML = sessions.map((x) => {
 		const id = esc(x.id);
 		const f = (name, label, type, value, extra = '') => '<div><label for="sx-' + name + '-' + id + '">' + label + '</label><input id="sx-' + name + '-' + id + '" type="' + type + '" value="' + esc(value) + '" ' + extra + ' /></div>';
-		return '<fieldset><legend>' + esc(x.label) + ' <span class="small">(' + esc(x.kind) + ', ' + esc(x.mode) + (x.choice_group ? ', optional, booked separately' : '') + ')</span></legend><div class="row">'
+		return '<fieldset><legend>' + esc(x.label) + ' <span class="small">(' + esc(x.kind) + ', ' + esc(x.mode) + (x.optin && x.choice_group ? ', one of: ' + esc(x.choice_group) : x.choice_group ? ', optional, booked separately' : '') + ')</span></legend><div class="row">'
 			+ f('start', 'Starts (' + esc(tzLabel()) + ')', 'datetime-local', isoToUkLocal(x.starts_at), 'required')
 			+ f('end', 'Ends (' + esc(tzLabel()) + ')', 'datetime-local', isoToUkLocal(x.ends_at), 'required')
 			+ f('loc', 'Location (blank = event venue)', 'text', x.location ?? '')
@@ -590,8 +591,10 @@ $('new-form').addEventListener('submit', async (e) => {
 $('addsess-form').addEventListener('submit', async (e) => {
 	e.preventDefault();
 	const type = $('a-type').value;
+	if (type === 'choice' && !$('a-group').value.trim()) { toast('Please name the choice, e.g. Afternoon workshop.'); $('a-group').focus(); return; }
 	try {
-		await api('/api/admin/events', 'POST', { action: 'add_session', event: eventId, label: $('a-label').value, kind: $('a-kind').value, mode: $('a-mode').value, choice_group: type === 'tour' ? 'tour' : null, optin: type === 'optin',
+		await api('/api/admin/events', 'POST', { action: 'add_session', event: eventId, label: $('a-label').value, kind: $('a-kind').value, mode: $('a-mode').value,
+			choice_group: type === 'tour' ? 'tour' : type === 'choice' ? $('a-group').value : null, optin: type === 'optin' || type === 'choice',
 			starts_at: ukLocalToIso($('a-start').value), ends_at: ukLocalToIso($('a-end').value), capacity: $('a-cap').value === '' ? null : Number($('a-cap').value), location: $('a-loc').value });
 		toast('Session added. Nobody has been emailed.'); e.target.reset(); load();
 	} catch (err) { toast(err.message); }

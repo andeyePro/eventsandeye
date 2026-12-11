@@ -120,6 +120,7 @@ if (!siteKey) throw new Error('Set PUBLIC_TURNSTILE_SITE_KEY for production buil
 	.rsvp :global(.choice) { display: flex; gap: 0.5rem; align-items: flex-start; font-weight: normal; }
 	.rsvp :global(.choice input) { margin-top: 0.3rem; }
 	#rsvp-tours, #rsvp-optins { display: grid; gap: 0.35rem; }
+	#rsvp-optins :global(.choice-group) { display: grid; gap: 0.35rem; border: 0; padding: 0; margin: 0.25rem 0 0; }
 	#rsvp-polls { display: grid; gap: 1rem; }
 	/* The poll fieldsets are made by the script, so the scoped .field, legend and .help rules above do not reach them. */
 	#rsvp-polls :global(.field) { display: grid; gap: 0.35rem; border: 0; padding: 0; margin: 0; }
