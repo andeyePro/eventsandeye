@@ -565,7 +565,7 @@ $('ev-form').addEventListener('submit', async (e) => {
 			starts_at: ukLocalToIso($('e-start').value), ends_at: ukLocalToIso($('e-end').value), extra_question: $('e-q').value, in_person_label: $('e-lip').value, remote_label: $('e-lrem').value, tour_legend: $('e-ltour').value });
 		// The sessions moved with the event, so a time typed for them before would put one back on the old day.
 		if (d.days) for (const id of Object.keys(sessionTyped)) if (/^sx-(start|end|dl)-/.test(id)) delete sessionTyped[id];
-		toast('Event saved. Nobody has been emailed.' + (d.days ? ' The registration deadline' + (d.sessions_moved ? ' and ' + d.sessions_moved + ' session(s)' : '') + ' moved with it.' : '')); load();
+		toast('Event saved. Nobody has been emailed.' + (d.days ? ' The registration deadline' + (d.sessions_moved ? ' and ' + d.sessions_moved + ' session(s)' : '') + ' moved with it.' : '') + (d.left_behind ? ' ' + d.left_behind : '')); load();
 	} catch (err) { toast(err.message); }
 });
 $('clone-form').addEventListener('submit', async (e) => {

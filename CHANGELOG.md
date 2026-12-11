@@ -1,5 +1,10 @@
 # Events&I – changelog
 
+## 2026-12-11
+
+- [x] **Moving an event says what it left behind** — Moving an event to other dates still moves only its sessions and registration deadline: poll closing times and scheduled messages stay where they were, as whether they should move is not yet decided. The save now says how many it left, in its response (`polls_left`, `messages_left`, `left_behind`) and on the admin page, e.g. "1 poll closing time and 2 scheduled messages were left where they were: check them." Only polls still open with a closing time of their own and messages still to send are counted; when there are none, nothing extra is said. Nobody is emailed. No migration, wrapper or setting. Checked in `tests/e2e.mjs`.
+- [x] **E2E_PORT** — `tests/e2e.mjs` takes its port from `E2E_PORT` (default 8788), so two runs on one machine need not share it.
+
 ## 2026-11-11
 
 Upgrading: apply migration 0012, and copy the new function wrapper `functions/api/rsvp/poll-results.ts` (`cp -Rn eventsandeye/examples/functions/. functions/`).

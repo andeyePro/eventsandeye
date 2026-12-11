@@ -21,7 +21,8 @@ import { spawn, execFileSync } from 'node:child_process';
 import { generateKeyPairSync, sign, randomUUID, randomBytes, createHmac } from 'node:crypto';
 import { existsSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 
-const PORT = 8788;
+// E2E_PORT lets two runs on one machine (separate checkouts) not fight over the port.
+const PORT = Number(process.env.E2E_PORT) || 8788;
 const BASE = `http://127.0.0.1:${PORT}`;
 const PERSIST = '.wrangler/e2e-state';
 const DB = process.env.E2E_DB || 'amybo-rsvp-eu';
@@ -914,6 +915,7 @@ try {
 			const aWeek = (a, b) => Math.abs(Date.parse(b) - Date.parse(a) - 7 * 86400_000) <= 3600_000 && local(a).slice(9) === local(b).slice(9);
 			check('moving an event a week moves its sessions a week, at the same local time', r.data.ok && r.data.sessions_moved === 1 && aWeek(din.starts_at, din2.starts_at) && aWeek(din.ends_at, din2.ends_at), JSON.stringify([r.data, din.starts_at, din2?.starts_at]));
 			check('…and its registration deadline', aWeek(was.event.deadline, now.event.deadline), JSON.stringify([was.event.deadline, now.event.deadline]));
+			check('…and, with no poll closing times or scheduled messages to leave behind, says nothing about them', r.data.left_behind === undefined && r.data.polls_left === undefined && r.data.messages_left === undefined, JSON.stringify(r.data));
 			// A new start on the same day is a correction of the time, not a move: the sessions stay put.
 			const nudge = +local(now.event.starts_at).slice(9, 11) >= 1 ? -1800_000 : 1800_000;
 			r = await req('POST', EV, { action: 'update', event: 'e2e-new-event', starts_at: new Date(Date.parse(now.event.starts_at) + nudge).toISOString() }, ADMIN);
@@ -928,6 +930,30 @@ try {
 			// To the second: moved times are rebuilt from their wall-clock time, which has no milliseconds.
 			const same = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) < 1000;
 			check('moving it back brings everything back', same(back.sessions.find((x) => x.label === 'Dinner').starts_at, din.starts_at) && same(back.event.deadline, was.event.deadline), JSON.stringify([back.event.deadline, was.event.deadline]));
+			{
+				// Poll closing times and scheduled messages stay put when the event moves (whether they should move is not
+				// decided), so the save says how many it left. A poll with no closing time closes with the event, so moves.
+				const P1 = (await req('POST', '/api/admin/polls', { action: 'create', event: 'e2e-new-event', question: 'Pudding?', options: 'Cake\nFruit', closes_at: at(2) }, ADMIN)).data.id;
+				const P2 = (await req('POST', '/api/admin/polls', { action: 'create', event: 'e2e-new-event', question: 'Starter?', options: 'Soup\nBread' }, ADMIN)).data.id;
+				const M1 = (await req('POST', '/api/admin/messages', { event: 'e2e-new-event', subject: 'See you tomorrow', body_md: 'x', audience: {}, scheduled_at: at(-2) }, ADMIN)).data.message?.id;
+				const M2 = (await req('POST', '/api/admin/messages', { event: 'e2e-new-event', subject: 'See you soon', body_md: 'x', audience: {}, scheduled_at: at(-3) }, ADMIN)).data.message?.id;
+				const pollsWas = (await req('GET', `/api/admin/polls?event=e2e-new-event`, undefined, ADMIN)).data.polls;
+				r = await req('POST', EV, { action: 'update', event: 'e2e-new-event', starts_at: at(24 * 7), ends_at: at(24 * 7 + 6) }, ADMIN);
+				const pollsNow = (await req('GET', `/api/admin/polls?event=e2e-new-event`, undefined, ADMIN)).data.polls;
+				const msgs = (await req('GET', `/api/admin/messages?event=e2e-new-event`, undefined, ADMIN)).data.messages;
+				check('a move that leaves a poll closing time and scheduled messages behind says so, and leaves them where they were',
+					P1 && P2 && M1 && M2 && r.data.ok && r.data.polls_left === 1 && r.data.messages_left === 2
+					&& r.data.left_behind === '1 poll closing time and 2 scheduled messages were left where they were: check them.'
+					&& pollsNow.find((p) => p.id === P1).closes_at === pollsWas.find((p) => p.id === P1).closes_at
+					&& msgs.find((m) => m.id === M1).scheduled_at === new Date(Date.parse(at(-2))).toISOString(), JSON.stringify(r.data));
+				await req('POST', '/api/admin/messages/cancel', { id: M2 }, ADMIN);
+				sql(`UPDATE polls SET closes_at='${new Date(Date.now() - 3600_000).toISOString()}' WHERE id='${P2}'`);
+				r = await req('POST', EV, { action: 'update', event: 'e2e-new-event', starts_at: was.event.starts_at, ends_at: was.event.ends_at }, ADMIN);
+				check('…counting only polls still open and messages still to send', r.data.ok && r.data.polls_left === 1 && r.data.messages_left === 1 && r.data.left_behind === '1 poll closing time and 1 scheduled message were left where they were: check them.', JSON.stringify(r.data));
+				await req('POST', '/api/admin/messages/cancel', { id: M1 }, ADMIN);
+				await req('POST', '/api/admin/polls', { action: 'delete', poll: P1 }, ADMIN);
+				await req('POST', '/api/admin/polls', { action: 'delete', poll: P2 }, ADMIN);
+			}
 			// The deadline moves with the event, but is set in Settings: a move that would put it in the past or after the new
 			// end is refused with a message saying so, and nothing changes.
 			r = await req('POST', EV, { action: 'update', event: 'e2e-new-event', starts_at: at(-24 * 59), ends_at: at(-24 * 59 + 6) }, ADMIN);

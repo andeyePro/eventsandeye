@@ -171,7 +171,7 @@ export async function eventAction(env: Env, input: Record<string, unknown>, by: 
 				env.DB.prepare(`UPDATE events SET ${COLS.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`).bind(...COLS.map((c) => d[c]), ev.id),
 				...(days ? sessions.map((s) => env.DB.prepare('UPDATE sessions SET starts_at = ?, ends_at = ?, booking_deadline = ? WHERE id = ?').bind(s.starts_at, s.ends_at, s.booking_deadline, s.id)) : []),
 			]);
-			return { ok: true as const, sessions_moved: days ? sessions.length : 0, days };
+			return { ok: true as const, sessions_moved: days ? sessions.length : 0, days, ...(days ? await leftBehind(env, ev.id) : {}) };
 		}
 		case 'clone': return cloneEvent(env, input, by);
 		case 'add_session': {
@@ -187,6 +187,24 @@ export async function eventAction(env: Env, input: Record<string, unknown>, by: 
 		default:
 			throw new UserError('Unknown action.');
 	}
+}
+
+/**
+ * A move leaves polls' closing times and scheduled messages where they were: whether they should move too is not yet
+ * decided (a closed poll moved forward would reopen; a "see you tomorrow" would go on the wrong day). Until it is, the
+ * save says how many it left, so the organiser can check them. Polls without a closing time close with the event, so
+ * they move with it and are not counted; nor are polls already closed or messages already sent.
+ */
+async function leftBehind(env: Env, eventId: string) {
+	const now = nowIso();
+	const [polls, messages] = await Promise.all([
+		env.DB.prepare('SELECT COUNT(*) AS n FROM polls WHERE event_id = ? AND closes_at IS NOT NULL AND closes_at > ?').bind(eventId, now).first<{ n: number }>(),
+		env.DB.prepare("SELECT COUNT(*) AS n FROM messages WHERE event_id = ? AND status = 'scheduled' AND scheduled_at IS NOT NULL").bind(eventId).first<{ n: number }>(),
+	]);
+	const p = polls?.n ?? 0, m = messages?.n ?? 0;
+	if (!p && !m) return {};
+	const parts = [p ? `${p} poll closing time${p === 1 ? '' : 's'}` : '', m ? `${m} scheduled message${m === 1 ? '' : 's'}` : ''].filter(Boolean);
+	return { polls_left: p, messages_left: m, left_behind: `${parts.join(' and ')} ${p + m === 1 ? 'was' : 'were'} left where ${p + m === 1 ? 'it was' : 'they were'}: check ${p + m === 1 ? 'it' : 'them'}.` };
 }
 
 /**
