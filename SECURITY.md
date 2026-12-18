@@ -4,7 +4,7 @@ Events&I handles people's names and email addresses, and its admin page can emai
 
 ## Reporting a vulnerability
 
-Use GitHub's private reporting: the repository's **Security** tab → **Report a vulnerability**. If that is not available to you, use [andeye's contact form](https://contact.andeye.com/?source=eventsandeye&subject=Events%26I%20security) and say it is a security report; we will reply with a private channel.
+Use [andeye's contact form](https://contact.andeye.com/?source=eventsandeye&subject=Events%26I%20security) and say it is a security report; we will reply with a private channel. Please leave the details out of that first message. If the repository's **Security** tab shows a **Report a vulnerability** button, you can use that instead: it goes to us privately.
 
 Please include what an attacker could do, the steps to reproduce it, and the version (`VERSION` in `src/env.ts`, also shown on the admin page). We aim to acknowledge reports within a week and to fix serious problems before anything is published about them. We are happy to credit you in the changelog.
 
