@@ -250,7 +250,7 @@ Secrets: `TOKEN_SECRET`, `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY` (step 8). Turn
 
 ## Updating
 
-Releases are tagged (`v0.3.0-beta` and so on), and [CHANGELOG.md](CHANGELOG.md) says what each needs: new migrations, function wrappers and settings. To move to a release, check out its tag in the submodule and commit that in your site:
+Releases are tagged from `v0.3.0-beta` on (until that first tag is out, follow `main` as below), and [CHANGELOG.md](CHANGELOG.md) says what each needs: new migrations, function wrappers and settings. To move to a release, check out its tag in the submodule and commit that in your site:
 
 ```sh
 git -C eventsandeye fetch --tags && git -C eventsandeye checkout v0.3.0-beta
@@ -284,4 +284,4 @@ See [TODO.md](TODO.md) for the full list.
 
 ## Licence
 
-GNU Affero General Public License v3.0: see [LICENSE](LICENSE). If you run a modified version for others, the AGPL requires you to offer them its source. Contributions are made under the [andeye Contributor Licence Agreement](CLA.md): a bot asks you to sign it on your first pull request. See [CONTRIBUTING.md](CONTRIBUTING.md).
+GNU Affero General Public License v3.0: see [LICENSE](LICENSE), and [NOTICE](NOTICE) for the copyright notice. If you run a modified version for others, the AGPL requires you to offer them its source. Contributions are made under the [andeye Contributor Licence Agreement](CLA.md): a bot asks you to sign it on your first pull request. See [CONTRIBUTING.md](CONTRIBUTING.md).

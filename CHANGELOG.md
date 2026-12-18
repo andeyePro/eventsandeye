@@ -1,5 +1,9 @@
 # Events&I – changelog
 
+## 2026-12-18
+
+- [x] **Launch-review tidy-up** — From the 18 December launch review. events.andeye.com: the social preview image (og.png) and the main button's hover are pink like the rest of the site, not the old green; the hero says AMYBO *took* its November 2026 registrations with Events&I, and "From the makers of Task&I and Vibe&I"; a "page not found" page replaces Cloudflare's bare one. The repository: LICENSE is now the plain AGPL-3.0 text, so GitHub recognises it, with the copyright and CLA notice moved to NOTICE; the README no longer says releases are tagged before the first tag exists; TODO.md loses internal shorthand. No change to the product: no migration, wrapper or setting.
+
 ## 2026-11-11
 
 Upgrading: apply migration 0012, and copy the new function wrapper `functions/api/rsvp/poll-results.ts` (`cp -Rn eventsandeye/examples/functions/. functions/`).
