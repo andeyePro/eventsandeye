@@ -112,7 +112,7 @@ needs:
     - A Cloudflare account with your domain on it
     - A Resend account for sending email
     - A site on Cloudflare Pages (the ready-made form is an Astro component, styled for Astro Starlight sites, and also comes as plain HTML for any other site)
-  cta_label: Read the setup guide
+  cta_label: Read the set-up guide
   cta_href: "https://github.com/andeyePro/eventsandeye#set-it-up"
 who:
   eyebrow: Who it's for
